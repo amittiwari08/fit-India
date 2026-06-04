@@ -1,0 +1,146 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* FitTrack design system. All colors HSL. */
+
+@layer base {
+  :root {
+    --background: 150 30% 98%;
+    --foreground: 158 40% 10%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 158 40% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 158 40% 10%;
+
+    /* Brand: vibrant fitness emerald */
+    --primary: 152 76% 38%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 152 84% 58%;
+
+    --secondary: 152 30% 94%;
+    --secondary-foreground: 158 40% 18%;
+
+    --muted: 150 20% 95%;
+    --muted-foreground: 158 14% 42%;
+
+    --accent: 28 96% 56%; /* energetic orange for burn */
+    --accent-foreground: 0 0% 100%;
+
+    --success: 152 76% 38%;
+    --warning: 38 95% 55%;
+    --info: 210 90% 56%;
+
+    --destructive: 0 78% 58%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 150 18% 90%;
+    --input: 150 18% 90%;
+    --ring: 152 76% 38%;
+
+    --radius: 1rem;
+
+    /* Gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(152 76% 38%), hsl(168 80% 42%));
+    --gradient-warm: linear-gradient(135deg, hsl(28 96% 56%), hsl(14 92% 58%));
+    --gradient-hero: linear-gradient(160deg, hsl(152 76% 38%) 0%, hsl(168 80% 42%) 60%, hsl(192 78% 50%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%), hsl(150 30% 98%));
+
+    /* Shadows */
+    --shadow-soft: 0 4px 18px -8px hsl(152 40% 30% / 0.18);
+    --shadow-card: 0 8px 28px -12px hsl(152 40% 25% / 0.18);
+    --shadow-ring: 0 12px 40px -12px hsl(152 76% 38% / 0.45);
+
+    --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 152 76% 38%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 152 76% 38%;
+  }
+
+  .dark {
+    --background: 158 30% 6%;
+    --foreground: 150 20% 96%;
+
+    --card: 158 28% 9%;
+    --card-foreground: 150 20% 96%;
+
+    --popover: 158 28% 9%;
+    --popover-foreground: 150 20% 96%;
+
+    --primary: 152 70% 48%;
+    --primary-foreground: 158 40% 8%;
+    --primary-glow: 152 84% 62%;
+
+    --secondary: 158 22% 14%;
+    --secondary-foreground: 150 20% 96%;
+
+    --muted: 158 22% 12%;
+    --muted-foreground: 150 12% 65%;
+
+    --accent: 28 96% 60%;
+    --accent-foreground: 158 40% 8%;
+
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 158 22% 16%;
+    --input: 158 22% 16%;
+    --ring: 152 70% 48%;
+
+    --gradient-primary: linear-gradient(135deg, hsl(152 70% 38%), hsl(168 75% 40%));
+    --gradient-warm: linear-gradient(135deg, hsl(28 90% 52%), hsl(14 88% 54%));
+    --gradient-hero: linear-gradient(160deg, hsl(152 70% 32%) 0%, hsl(168 75% 36%) 60%, hsl(192 75% 42%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(158 28% 10%), hsl(158 28% 8%));
+
+    --shadow-soft: 0 4px 18px -8px hsl(0 0% 0% / 0.45);
+    --shadow-card: 0 8px 28px -12px hsl(0 0% 0% / 0.55);
+    --shadow-ring: 0 12px 40px -12px hsl(152 70% 48% / 0.4);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html, body, #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+}
+
+@layer components {
+  .ft-card {
+    @apply bg-card text-card-foreground rounded-2xl border border-border/60;
+    box-shadow: var(--shadow-card);
+  }
+  .ft-soft-card {
+    @apply bg-card text-card-foreground rounded-2xl border border-border/60;
+    box-shadow: var(--shadow-soft);
+  }
+  .ft-gradient-primary {
+    background: var(--gradient-primary);
+  }
+  .ft-gradient-hero {
+    background: var(--gradient-hero);
+  }
+  .ft-gradient-warm {
+    background: var(--gradient-warm);
+  }
+  .ft-glass {
+    @apply bg-card/70 backdrop-blur-xl border border-border/60;
+  }
+}
