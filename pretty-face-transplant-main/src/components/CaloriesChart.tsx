@@ -23,10 +23,10 @@ const CaloriesChart = () => {
       const ds = localDayKey(d);
       const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
       const intake = allFoodLogs
-        .filter((l) => entryDayKey(l.createdAt ?? l.date) === ds)
+        .filter((l) => entryDayKey(l.date) === ds)
         .reduce((s, x) => s + x.calories, 0);
       const burn = allActivityLogs
-        .filter((l) => entryDayKey(l.createdAt ?? l.date) === ds)
+        .filter((l) => entryDayKey(l.date) === ds)
         .reduce((s, x) => s + (x.calories || 0), 0);
       out.push({ name: dayName, Intake: intake, Burn: burn });
     }

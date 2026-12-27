@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageCircle, X, Send, Sparkles } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import { dailyBrief, greetingForNow, oyeReply, oyeSuggestionChips } from "@/lib/oye";
-import { entryDayKey, localDayKey } from "@/lib/date";
+import { localDayKey } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 interface Msg { role: "oye" | "you"; text: string }
@@ -19,8 +19,8 @@ const OyeAgent = () => {
 
   const ctx = useMemo(() => {
     const today = localDayKey(new Date());
-    const todayFoods = allFoodLogs.filter((f) => entryDayKey(f.date) === today);
-    const todayActs = allActivityLogs.filter((a) => entryDayKey(a.date) === today);
+    const todayFoods = allFoodLogs.filter((f) => f.date === today);
+    const todayActs = allActivityLogs.filter((a) => a.date === today);
     return {
       consumed: todayFoods.reduce((s, f) => s + (f.calories || 0), 0),
       burned: todayActs.reduce((s, a) => s + (a.calories || 0), 0),

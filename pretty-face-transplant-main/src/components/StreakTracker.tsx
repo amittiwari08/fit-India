@@ -14,7 +14,7 @@ const StreakTracker = ({ foodLogs, activityLogs }: Props) => {
   const { streak, last7 } = useMemo(() => {
     const activeDays = new Set<string>();
     [...foodLogs, ...activityLogs].forEach((entry) => {
-      const k = entryDayKey(entry.createdAt ?? entry.date);
+      const k = entryDayKey(entry.date);
       if (k) activeDays.add(k);
     });
 
