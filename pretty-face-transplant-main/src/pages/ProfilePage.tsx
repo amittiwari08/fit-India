@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { useAppContext } from "@/context/AppContext";
-import mockApi from "@/data/mockApi";
-import { ageRanges, goalLabels, goalOptions } from "@/data/assets";
+import { api, errorMessage } from "@/lib/api";
+import { recommendTargets } from "@/lib/targets";
+import { conditionPresets, dietOptions } from "@/data/options";
+import { goalLabels, goalOptions } from "@/data/assets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogOut, Save, Target, Scale, Ruler, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import type { DietPref, Gender } from "@/types";
 
 const ProfilePage = () => {
   const { user, setUser, logout } = useAppContext();
@@ -18,39 +21,44 @@ const ProfilePage = () => {
   const [goal, setGoal] = useState<"lose" | "maintain" | "gain">(
     (user?.goal as "lose" | "maintain" | "gain") ?? "maintain",
   );
+  const [gender, setGender] = useState<Gender | "">(user?.gender ?? "");
+  const [diet, setDiet] = useState<DietPref | "">(user?.diet ?? "");
+  const [condition, setCondition] = useState(user?.condition ?? "None");
   const [saving, setSaving] = useState(false);
 
-  const recommended = useMemo(() => {
-    const a = Number(age || 30);
-    const range = ageRanges.find((r) => a <= r.max) ?? ageRanges[ageRanges.length - 1];
-    let intake = range.maintain;
-    if (goal === "lose") intake -= 400;
-    if (goal === "gain") intake += 300;
-    return { intake, burn: range.burn };
-  }, [age, goal]);
+  const recommended = useMemo(
+    () => recommendTargets(Number(age) || undefined, goal, gender || undefined),
+    [age, goal, gender],
+  );
 
   const save = async () => {
     if (!user) return;
     setSaving(true);
     try {
-      const updates = {
-        name,
-        age: Number(age) || 0,
-        weight: Number(weight) || 0,
-        height: Number(height) || 0,
+      // Blank fields are left out, which keeps their saved value.
+      const saved = await api.me.update({
+        name: name.trim() || undefined,
+        age: Number(age) || undefined,
+        weight: Number(weight) || undefined,
+        height: Number(height) || undefined,
+        gender: gender || undefined,
+        diet: diet || undefined,
+        condition: condition || undefined,
         goal,
         dailyCalorieIntake: recommended.intake,
         dailyCalorieBurn: recommended.burn,
-      };
-      await mockApi.user.update(user.id, updates);
-      setUser({ ...user, ...updates });
+      });
+      setUser(saved);
       toast.success("Profile updated");
-    } catch {
-      toast.error("Could not update");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not update"));
     } finally {
       setSaving(false);
     }
   };
+
+  const signOut = () =>
+    logout().catch((error) => toast.error(errorMessage(error, "Could not sign out")));
 
   return (
     <div className="space-y-6 pb-6">
@@ -117,6 +125,38 @@ const ProfilePage = () => {
         </div>
       </section>
 
+      {/* Food and health */}
+      <section className="ft-card p-5 space-y-4">
+        <h2 className="text-lg font-extrabold tracking-tight">Food & health</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <SelectField
+            label="Gender"
+            value={gender}
+            onChange={(v) => setGender(v as Gender)}
+            options={[
+              { value: "female", label: "Female" },
+              { value: "male", label: "Male" },
+              { value: "other", label: "Other" },
+            ]}
+          />
+          <SelectField
+            label="Diet"
+            value={diet}
+            onChange={(v) => setDiet(v as DietPref)}
+            options={dietOptions}
+          />
+          <SelectField
+            label="Condition"
+            value={condition}
+            onChange={setCondition}
+            options={[...new Set([...conditionPresets, condition])].map((c) => ({
+              value: c,
+              label: c,
+            }))}
+          />
+        </div>
+      </section>
+
       {/* Goal */}
       <section className="ft-card p-5">
         <h2 className="text-lg font-extrabold tracking-tight mb-4 flex items-center gap-2">
@@ -158,7 +198,7 @@ const ProfilePage = () => {
           {saving ? "Saving…" : "Save changes"}
         </Button>
         <Button
-          onClick={logout}
+          onClick={signOut}
           variant="outline"
           className="h-12 rounded-xl font-bold"
         >
@@ -177,6 +217,34 @@ const Mini = ({ label, value }: { label: string; value: string }) => (
     </p>
     <p className="font-extrabold mt-1 truncate">{value}</p>
   </div>
+);
+
+const SelectField = ({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+}) => (
+  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+    {label}
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="mt-1.5 h-12 w-full rounded-md border border-input bg-background px-3 text-base font-bold normal-case tracking-normal text-foreground"
+    >
+      {!value && <option value="">Choose…</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  </label>
 );
 
 const NumField = ({

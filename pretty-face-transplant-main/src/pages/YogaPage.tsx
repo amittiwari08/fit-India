@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { yogaSessions } from "@/data/wellness";
 import { useAppContext } from "@/context/AppContext";
+import { toast } from "sonner";
+import YogaPlayer from "@/components/YogaPlayer";
+import { quickActivities } from "@/data/assets";
+import { api, errorMessage } from "@/lib/api";
+import { todayKey } from "@/lib/date";
 import { Clock, Heart, Play, Sparkles } from "lucide-react";
 
 const pickByHour = () => {
@@ -11,11 +16,39 @@ const pickByHour = () => {
 };
 
 const YogaPage = () => {
-  const { user } = useAppContext();
+  const { user, setAllActivityLogs } = useAppContext();
+  const [playing, setPlaying] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [activeId, setActiveId] = useState(pickByHour());
   const active = yogaSessions.find((s) => s.id === activeId)!;
   const ActiveIcon = active.icon;
   const firstName = (user?.name?.split(" ")[0] || user?.username || "you").trim();
+
+  const finish = async (seconds: number) => {
+    if (seconds < 30) {
+      setPlaying(false);
+      toast("Too short to log. Come back when you're ready.");
+      return;
+    }
+    const duration = Math.max(1, Math.round(seconds / 60));
+    const rate = quickActivities.find((a) => a.name === "Yoga")?.rate ?? 4;
+    setSaving(true);
+    try {
+      const entry = await api.activities.create({
+        name: active.title,
+        duration,
+        calories: Math.round((rate * (user?.weight || 70) * duration) / 60),
+        date: todayKey(),
+      });
+      setAllActivityLogs((prev) => [...prev, entry]);
+      setPlaying(false);
+      toast.success(`${duration} min of yoga added to your activity log`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save session"));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-6">
@@ -47,6 +80,7 @@ const YogaPage = () => {
             <button
               key={s.id}
               onClick={() => setActiveId(s.id)}
+              disabled={playing}
               className={`ft-card p-4 text-left transition-all ${
                 isActive ? "ring-2 ring-primary shadow-card" : "hover:bg-secondary/40"
               }`}
@@ -83,7 +117,19 @@ const YogaPage = () => {
           </div>
         </div>
 
-        <ol className="space-y-3">
+        {playing ? (
+          <YogaPlayer session={active} saving={saving} onFinish={finish} />
+        ) : (
+          <button
+            className="mt-5 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-primary text-primary-foreground font-bold shadow-soft hover:opacity-95 transition-opacity"
+            onClick={() => setPlaying(true)}
+          >
+            <Play className="h-4 w-4 fill-current" />
+            Start session
+          </button>
+        )}
+
+        <ol className="mt-5 space-y-3">
           {active.poses.map((p, idx) => (
             <li
               key={p.name}
@@ -102,14 +148,6 @@ const YogaPage = () => {
             </li>
           ))}
         </ol>
-
-        <button
-          className="mt-5 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-primary text-primary-foreground font-bold shadow-soft hover:opacity-95 transition-opacity"
-          onClick={() => alert(`Starting "${active.title}" — follow along at your pace.`)}
-        >
-          <Play className="h-4 w-4 fill-current" />
-          Start session
-        </button>
       </section>
     </div>
   );

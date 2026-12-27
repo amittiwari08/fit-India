@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAppContext } from "@/context/AppContext";
-import mockApi from "@/data/mockApi";
+import { api, errorMessage } from "@/lib/api";
+import { todayKey } from "@/lib/date";
 import { quickActivities } from "@/data/assets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,9 +19,9 @@ const ActivityLogPage = () => {
   const [customName, setCustomName] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayKey();
   const todayActs = useMemo(
-    () => allActivityLogs.filter((a) => (a.createdAt ?? a.date)?.split("T")[0] === today),
+    () => allActivityLogs.filter((a) => a.date === today),
     [allActivityLogs, today],
   );
   const burned = todayActs.reduce((s, a) => s + a.calories, 0);
@@ -45,31 +46,29 @@ const ActivityLogPage = () => {
     setSaving(true);
     try {
       const name = customName.trim() || activity.name;
-      const res = await mockApi.activityLogs.create({
-        data: {
-          name,
-          duration: Number(duration),
-          calories: calcCalories(activity.rate, Number(duration)),
-        },
+      const entry = await api.activities.create({
+        name,
+        duration: Number(duration),
+        calories: calcCalories(activity.rate, Number(duration)),
+        date: todayKey(),
       });
-      setAllActivityLogs((prev) => [...prev, res.data]);
+      setAllActivityLogs((prev) => [...prev, entry]);
       toast.success("Activity logged");
       setOpen(false);
-    } catch {
-      toast.error("Could not save activity");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save activity"));
     } finally {
       setSaving(false);
     }
   };
 
-  const remove = async (documentId?: string) => {
-    if (!documentId) return;
+  const remove = async (id: string) => {
     try {
-      await mockApi.activityLogs.delete(documentId);
-      setAllActivityLogs((prev) => prev.filter((a) => a.documentId !== documentId));
+      await api.activities.remove(id);
+      setAllActivityLogs((prev) => prev.filter((a) => a.id !== id));
       toast.success("Removed");
-    } catch {
-      toast.error("Could not remove");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not remove"));
     }
   };
 
@@ -156,7 +155,7 @@ const ActivityLogPage = () => {
                 </div>
                 <p className="font-extrabold text-accent tabular-nums">-{a.calories}</p>
                 <button
-                  onClick={() => remove(a.documentId)}
+                  onClick={() => remove(a.id)}
                   className="h-9 w-9 rounded-lg grid place-items-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
                   aria-label="Delete"
                 >
@@ -230,6 +229,8 @@ const ActivityLogPage = () => {
                   type="number"
                   inputMode="numeric"
                   min={1}
+                  max={1440}
+                  step={1}
                   value={duration}
                   onChange={(e) =>
                     setDuration(e.target.value === "" ? "" : Number(e.target.value))

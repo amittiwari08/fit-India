@@ -15,11 +15,11 @@ const Dashboard = () => {
   const today = todayKey();
 
   const todayFoods = useMemo(
-    () => allFoodLogs.filter((f) => entryDayKey(f.createdAt ?? f.date) === today),
+    () => allFoodLogs.filter((f) => entryDayKey(f.date) === today),
     [allFoodLogs, today],
   );
   const todayActivities = useMemo(
-    () => allActivityLogs.filter((a) => entryDayKey(a.createdAt ?? a.date) === today),
+    () => allActivityLogs.filter((a) => entryDayKey(a.date) === today),
     [allActivityLogs, today],
   );
 
@@ -41,7 +41,7 @@ const Dashboard = () => {
           <CalorieRing consumed={consumed} limit={limit} burned={burned} />
           <div className="flex-1 text-center lg:text-left">
             <p className="text-xs font-bold uppercase tracking-widest text-white/80">
-              Hi, {user?.username ?? "athlete"}
+              Hi, {user?.name?.split(" ")[0] || user?.username || "athlete"}
             </p>
             <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight mt-2">
               {motivation.emoji} {motivation.text}

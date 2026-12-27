@@ -127,7 +127,14 @@ const SmartInsights = ({
     }
 
     // Default if nothing else
-    if (out.length === 0) {
+    if (out.length === 0 && todayFoods.length + todayActivities.length > 0) {
+      out.push({
+        id: "good-start",
+        tone: "good",
+        title: "Good start today",
+        message: "Keep logging your meals and activities to see more insights.",
+      });
+    } else if (out.length === 0) {
       out.push({
         id: "start",
         tone: "tip",
