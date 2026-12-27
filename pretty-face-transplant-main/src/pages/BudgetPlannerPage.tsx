@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Wallet, Plus, Trash2, TrendingDown, TrendingUp } from "lucide-react";
-import { localDayKey } from "@/lib/date";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAppContext } from "@/context/AppContext";
+import { api, errorMessage } from "@/lib/api";
+import { localDayKey, todayKey } from "@/lib/date";
+import type { Expense } from "@/types";
 
-interface Expense {
-  id: string;
-  meal: string;
-  amount: number;
-  dayKey: string; // YYYY-MM-DD local
-  createdAt: string;
-}
-
-const STORAGE_KEY = "fittrack_meal_budget_v1";
-const BUDGET_KEY = "fittrack_meal_budget_amount_v1";
+const EXPENSES = ["expenses"];
 
 const startOfWeekKeys = () => {
   const now = new Date();
@@ -33,69 +29,81 @@ const startOfWeekKeys = () => {
 };
 
 const BudgetPlannerPage = () => {
-  const [budget, setBudget] = useState<number>(() => {
-    const raw = localStorage.getItem(BUDGET_KEY);
-    return raw ? Number(raw) : 700;
-  });
-  const [expenses, setExpenses] = useState<Expense[]>(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    try {
-      return JSON.parse(raw) as Expense[];
-    } catch {
-      return [];
-    }
-  });
+  const { user, setUser } = useAppContext();
+  const queryClient = useQueryClient();
+  const [budgetInput, setBudgetInput] = useState(String(user?.weeklyBudget ?? 700));
   const [meal, setMeal] = useState("");
   const [amount, setAmount] = useState("");
+  const budget = user?.weeklyBudget ?? 700;
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+  const { data: expenses = [], isPending, isError } = useQuery({
+    queryKey: EXPENSES,
+    queryFn: api.expenses.list,
+  });
+
+  const saveBudget = useMutation({
+    mutationFn: (weeklyBudget: number) => api.me.update({ weeklyBudget }),
+    onSuccess: (saved) => {
+      setUser(saved);
+      setBudgetInput(String(saved.weeklyBudget));
+      toast.success("Budget saved");
+    },
+    onError: (error) => {
+      setBudgetInput(String(budget));
+      toast.error(errorMessage(error, "Could not save budget"));
+    },
+  });
+  const create = useMutation({
+    mutationFn: api.expenses.create,
+    onSuccess: (entry) => {
+      queryClient.setQueryData<Expense[]>(EXPENSES, (prev = []) => [...prev, entry]);
+      setMeal("");
+      setAmount("");
+    },
+    onError: (error) => toast.error(errorMessage(error, "Could not save expense")),
+  });
+  const remove = useMutation({
+    mutationFn: api.expenses.remove,
+    onSuccess: (_data, id) =>
+      queryClient.setQueryData<Expense[]>(EXPENSES, (prev = []) => prev.filter((e) => e.id !== id)),
+    onError: (error) => toast.error(errorMessage(error, "Could not remove")),
+  });
+
+  const week = startOfWeekKeys();
+  const weekExpenses = useMemo(() => {
+    const keys = new Set(startOfWeekKeys().map((w) => w.key));
+    return expenses.filter((e) => keys.has(e.date)).reverse();
   }, [expenses]);
-
-  useEffect(() => {
-    localStorage.setItem(BUDGET_KEY, String(budget));
-  }, [budget]);
-
-  const week = useMemo(() => startOfWeekKeys(), []);
-  const weekKeys = new Set(week.map((w) => w.key));
-
-  const weekExpenses = useMemo(
-    () => expenses.filter((e) => weekKeys.has(e.dayKey)),
-    [expenses, weekKeys],
-  );
   const spent = weekExpenses.reduce((s, e) => s + e.amount, 0);
   const remaining = budget - spent;
-  const dailyAvg = spent / 7;
+  const daysSoFar = week.findIndex((w) => w.key === todayKey()) + 1;
+  const dailyAvg = spent / daysSoFar;
   const projection = dailyAvg * 7;
   const overBudget = remaining < 0;
 
   const byDay = week.map((w) => ({
     ...w,
     total: weekExpenses
-      .filter((e) => e.dayKey === w.key)
+      .filter((e) => e.date === w.key)
       .reduce((s, e) => s + e.amount, 0),
   }));
   const maxDay = Math.max(1, ...byDay.map((d) => d.total));
 
-  const addExpense = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amt = parseFloat(amount);
-    if (!meal.trim() || !Number.isFinite(amt) || amt <= 0) return;
-    const newExp: Expense = {
-      id: crypto.randomUUID(),
-      meal: meal.trim(),
-      amount: amt,
-      dayKey: localDayKey(new Date()),
-      createdAt: new Date().toISOString(),
-    };
-    setExpenses((prev) => [newExp, ...prev]);
-    setMeal("");
-    setAmount("");
+  const commitBudget = () => {
+    const next = Number(budgetInput);
+    if (budgetInput.trim() === "" || !Number.isFinite(next) || next < 0) {
+      setBudgetInput(String(budget));
+    } else if (next !== budget) {
+      saveBudget.mutate(next);
+    }
   };
 
-  const removeExpense = (id: string) =>
-    setExpenses((prev) => prev.filter((e) => e.id !== id));
+  const addExpense = (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = parseFloat(amount);
+    if (!meal.trim() || !Number.isFinite(value) || value <= 0) return;
+    create.mutate({ meal: meal.trim(), amount: value, date: todayKey() });
+  };
 
   const pct = Math.min(100, (spent / Math.max(1, budget)) * 100);
 
@@ -150,9 +158,12 @@ const BudgetPlannerPage = () => {
             <input
               type="number"
               min={0}
-              value={budget}
-              onChange={(e) => setBudget(Math.max(0, Number(e.target.value) || 0))}
-              className="flex-1 bg-transparent border-b-2 border-border focus:border-primary outline-none text-2xl font-extrabold tabular-nums py-1"
+              aria-label="Weekly budget"
+              value={budgetInput}
+              onChange={(e) => setBudgetInput(e.target.value)}
+              onBlur={commitBudget}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="flex-1 min-w-0 bg-transparent border-b-2 border-border focus:border-primary outline-none text-2xl font-extrabold tabular-nums py-1"
             />
           </div>
         </div>
@@ -219,6 +230,7 @@ const BudgetPlannerPage = () => {
           />
           <button
             type="submit"
+            disabled={create.isPending}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-primary text-primary-foreground font-bold shadow-soft"
           >
             <Plus className="h-4 w-4" /> Add
@@ -227,7 +239,11 @@ const BudgetPlannerPage = () => {
 
         {weekExpenses.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center mt-6 py-6">
-            No expenses logged this week yet.
+            {isPending
+              ? "Loading your expenses…"
+              : isError
+              ? "Couldn't load your expenses. Please refresh."
+              : "No expenses logged this week yet."}
           </p>
         ) : (
           <ul className="mt-5 space-y-2">
@@ -251,7 +267,7 @@ const BudgetPlannerPage = () => {
                 </div>
                 <p className="font-extrabold tabular-nums">₹{e.amount.toFixed(0)}</p>
                 <button
-                  onClick={() => removeExpense(e.id)}
+                  onClick={() => remove.mutate(e.id)}
                   className="h-8 w-8 grid place-items-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
                   aria-label="Remove"
                 >
