@@ -4,27 +4,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppContext } from "@/context/AppContext";
-import mockApi from "@/data/mockApi";
-import { ageRanges, goalOptions } from "@/data/assets";
+import { api, errorMessage } from "@/lib/api";
+import { recommendTargets } from "@/lib/targets";
+import { conditionPresets, dietOptions } from "@/data/options";
+import { goalOptions } from "@/data/assets";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Check, Activity, User as UserIcon, UserRound, Salad, Drumstick, Egg, Leaf, Briefcase, HeartPulse } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Activity, User as UserIcon, UserRound, Briefcase, HeartPulse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DietPref, Gender } from "@/types";
 
 const TOTAL_STEPS = 7;
 
-const dietOptions: { value: DietPref; label: string; icon: React.ElementType; hint: string }[] = [
-  { value: "veg", label: "Vegetarian", icon: Salad, hint: "No meat or fish" },
-  { value: "nonveg", label: "Non-veg", icon: Drumstick, hint: "Anything goes" },
-  { value: "vegan", label: "Vegan", icon: Leaf, hint: "Plant-based only" },
-  { value: "eggetarian", label: "Eggetarian", icon: Egg, hint: "Veg + eggs" },
-];
-
 const occupationPresets = ["Student", "Desk job", "Field work", "Athlete", "Homemaker", "Other"];
-const conditionPresets = ["None", "Diabetes", "PCOS / PCOD", "Thyroid", "Hypertension", "Back pain", "Other"];
 
 const OnboardingPage = () => {
-  const { user, setUser, setOnboardingCompleted } = useAppContext();
+  const { user, setUser } = useAppContext();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
 
@@ -38,15 +32,10 @@ const OnboardingPage = () => {
   const [condition, setCondition] = useState("None");
   const [goal, setGoal] = useState<"lose" | "maintain" | "gain">("maintain");
 
-  const recommended = useMemo(() => {
-    if (!age) return { intake: 2000, burn: 400 };
-    const range = ageRanges.find((r) => Number(age) <= r.max) ?? ageRanges[ageRanges.length - 1];
-    let intake = range.maintain;
-    if (goal === "lose") intake -= 400;
-    if (goal === "gain") intake += 300;
-    if (gender === "female") intake -= 200;
-    return { intake, burn: range.burn };
-  }, [age, goal, gender]);
+  const recommended = useMemo(
+    () => recommendTargets(Number(age) || undefined, goal, gender),
+    [age, goal, gender],
+  );
 
   const next = () => setStep((s) => Math.min(TOTAL_STEPS, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
@@ -54,26 +43,25 @@ const OnboardingPage = () => {
   const finish = async () => {
     if (!user) return;
     try {
-      const updates = {
+      const saved = await api.me.update({
         name,
         gender,
         diet,
         occupation,
-        condition,
+        condition: condition.trim() || "None",
         age: Number(age),
         weight: Number(weight),
         height: Number(height),
         goal,
         dailyCalorieIntake: recommended.intake,
         dailyCalorieBurn: recommended.burn,
-      };
-      await mockApi.user.update(user.id, updates as never);
-      setUser({ ...user, ...updates });
-      setOnboardingCompleted(true);
+        onboarded: true,
+      });
+      setUser(saved);
       toast.success(`Welcome, ${name.split(" ")[0]}! Oye is ready 🎉`);
       navigate("/");
-    } catch {
-      toast.error("Could not save. Try again.");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save. Try again."));
     }
   };
 
