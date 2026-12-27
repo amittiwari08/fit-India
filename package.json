@@ -1,0 +1,18 @@
+{
+  "name": "fit-india",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "setup": "npm install && npm install --prefix backend && npm install --prefix pretty-face-transplant-main",
+    "dev": "concurrently -k -n api,web \"npm run dev --prefix backend\" \"npm run dev --prefix pretty-face-transplant-main\"",
+    "build": "npm run build --prefix pretty-face-transplant-main",
+    "start": "npm start --prefix backend",
+    "test": "npm test --prefix backend && npm test --prefix pretty-face-transplant-main"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
