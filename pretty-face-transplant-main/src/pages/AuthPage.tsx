@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useAppContext } from "@/context/AppContext";
 import BrandHeader from "@/components/BrandHeader";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/api";
 
 const AuthPage = () => {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -29,7 +30,7 @@ const AuthPage = () => {
         navigate("/onboarding");
       }
     } catch (err) {
-      toast.error("Something went wrong. Please try again.");
+      toast.error(errorMessage(err, "Something went wrong. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -55,7 +56,7 @@ const AuthPage = () => {
             <Stat label="Streak" value="7" suffix="days" />
           </div>
         </div>
-        <p className="relative text-xs text-white/70">© FitTrack — Demo build</p>
+        <p className="relative text-xs text-white/70">© FitTrack</p>
       </div>
 
       {/* Form */}
@@ -100,8 +101,9 @@ const AuthPage = () => {
               <Input
                 type="password"
                 required
-                minLength={4}
-                placeholder="••••••••"
+                minLength={mode === "signup" ? 8 : undefined}
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                placeholder={mode === "signup" ? "At least 8 characters" : "••••••••"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="pl-10 h-12"

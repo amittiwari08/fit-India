@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAppContext } from "@/context/AppContext";
-import mockApi from "@/data/mockApi";
+import { api, errorMessage } from "@/lib/api";
+import { todayKey } from "@/lib/date";
 import { mealColors, mealIcons, quickActivitiesFoodLog } from "@/data/assets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,9 +20,9 @@ const FoodLogPage = () => {
   );
   const [saving, setSaving] = useState(false);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayKey();
   const todayFoods = useMemo(
-    () => allFoodLogs.filter((f) => (f.createdAt ?? f.date)?.split("T")[0] === today),
+    () => allFoodLogs.filter((f) => f.date === today),
     [allFoodLogs, today],
   );
   const consumed = todayFoods.reduce((s, f) => s + f.calories, 0);
@@ -42,29 +43,31 @@ const FoodLogPage = () => {
     if (!name || !calories) return;
     setSaving(true);
     try {
-      const res = await mockApi.foodLogs.create({
-        data: { name, calories: Number(calories), mealType },
+      const entry = await api.foods.create({
+        name,
+        calories: Number(calories),
+        mealType,
+        date: todayKey(),
       });
-      setAllFoodLogs((prev) => [...prev, res.data]);
+      setAllFoodLogs((prev) => [...prev, entry]);
       toast.success("Meal logged");
       setName("");
       setCalories("");
       setOpen(false);
-    } catch {
-      toast.error("Could not save meal");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save meal"));
     } finally {
       setSaving(false);
     }
   };
 
-  const remove = async (documentId?: string) => {
-    if (!documentId) return;
+  const remove = async (id: string) => {
     try {
-      await mockApi.foodLogs.delete(documentId);
-      setAllFoodLogs((prev) => prev.filter((f) => f.documentId !== documentId));
+      await api.foods.remove(id);
+      setAllFoodLogs((prev) => prev.filter((f) => f.id !== id));
       toast.success("Removed");
-    } catch {
-      toast.error("Could not remove");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not remove"));
     }
   };
 
@@ -127,7 +130,7 @@ const FoodLogPage = () => {
                         <p className="text-xs text-muted-foreground">{f.calories} kcal</p>
                       </div>
                       <button
-                        onClick={() => remove(f.documentId)}
+                        onClick={() => remove(f.id)}
                         className="h-9 w-9 rounded-lg grid place-items-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
                         aria-label="Delete"
                       >
@@ -207,6 +210,8 @@ const FoodLogPage = () => {
                   type="number"
                   inputMode="numeric"
                   min={1}
+                  max={10000}
+                  step={1}
                   placeholder="0"
                   value={calories}
                   onChange={(e) =>
