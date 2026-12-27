@@ -15,8 +15,8 @@ const items = [
 const BottomNav = () => {
   const location = useLocation();
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 lg:left-64 lg:right-0">
-      <div className="mx-auto max-w-3xl lg:max-w-none px-3 pb-3 pt-2">
+    <nav className="fixed bottom-0 inset-x-0 z-40 lg:hidden">
+      <div className="mx-auto max-w-3xl px-3 pb-3 pt-2">
         <div className="ft-glass rounded-2xl shadow-card flex items-center justify-around p-1 gap-0.5">
           {items.map(({ to, label, icon: Icon }) => {
             const active = location.pathname === to;
